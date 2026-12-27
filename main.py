@@ -7,6 +7,8 @@ from schemas.tool_schemas import ToolResult
 from tools.get_current_time import getCurrentTime
 from tools.registry import ToolRegistry
 from tools.get_current_weather import getCurrentWeather
+from Utilities.utilities import log
+
 
 MAX_STEPS = 10
 
@@ -42,13 +44,13 @@ async def loop():
     )
     while True:
         try:
-            prompt: str = input("Chat: ")
+            prompt: str = input("✨Chat: ")
             if prompt.lower() in ["/exit", "/quit", "/bye"]:
                 break
             messages.append({"role": "user", "content": prompt})
             # chainned tool calling
             final_answer: str = ""
-            for _ in range(MAX_STEPS):
+            for step in range(MAX_STEPS):
                 response: CallResponse = await llm.call(
                     messages=messages, tools=registry.list_schemas()
                 )
@@ -56,6 +58,9 @@ async def loop():
                 if len(response.tool_calls) == 0:
                     final_answer = response.content
                     break
+                log(
+                    f"Step {step + 1}: model requested {len(response.tool_calls)} tool calls"
+                )
                 messages.append(
                     {
                         "role": "assistant",
@@ -66,9 +71,15 @@ async def loop():
                     }
                 )
                 for tool in response.tool_calls or []:
+                    log(f"🔧 {tool}")
                     result: ToolResult = await registry.execute(
                         tool_name=tool.name, arg=tool.arguments
                     )
+
+                    if result.success:
+                        log(f"  ↪️ {result.data}")
+                    else:
+                        log(f"  ↪️ Error: {result.error}")
 
                     messages.append(
                         {
@@ -82,7 +93,7 @@ async def loop():
             else:  # call if no break happen
                 final_answer = "Sorry, I could not finish this within the step limit"
 
-            print("Assistant: ", final_answer)
+            print("🤖 Assistant: ", final_answer)
             messages.append({"role": "assistant", "content": final_answer})
 
         except KeyboardInterrupt:
