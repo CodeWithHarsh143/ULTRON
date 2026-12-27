@@ -5,7 +5,10 @@ from openai import APIError
 from config import settings
 from schemas.client_schemas import ToolCallRequest, CallResponse
 from core.exceptions import LLMAPIError
+
 client = AsyncOpenAI(base_url=settings.BASEURL, api_key=settings.API_KEY)
+
+
 class LLMClient:
     def __init__(self, model: str = settings.MODEL) -> None:
         self.model = model
@@ -25,6 +28,8 @@ class LLMClient:
             kwargs: dict = {
                 "model": self.model,
                 "messages": messages,
+                "max_tokens": 300,
+                "extra_body": {"thinking": False},
             }
 
             if tools is not None:
