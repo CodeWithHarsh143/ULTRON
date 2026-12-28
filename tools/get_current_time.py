@@ -1,9 +1,10 @@
 from tools.base import BaseTool
 from schemas.tool_schemas import CurrentTimeSchema, ToolResult
-from datetime import datetime, timezone
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 TOOL_NAME = "current_time"
-TOOL_DESCRIPTION = "fetches the current time"
+TOOL_DESCRIPTION = "fetches the current time and date for indian subregion"
 
 
 class getCurrentTime(BaseTool):
@@ -15,6 +16,7 @@ class getCurrentTime(BaseTool):
         )
 
     async def execute(self, arguments: dict | None = None) -> ToolResult:
-        return ToolResult(
-            success=True, data=datetime.now(timezone.utc).strftime("%Y-%m-%d %H-%M-%S")
+        current_time = datetime.now(ZoneInfo("Asia/Kolkata")).strftime(
+            "%Y-%m-%d %I:%M %p"
         )
+        return ToolResult(success=True, data=current_time)
