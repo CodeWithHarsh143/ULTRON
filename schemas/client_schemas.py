@@ -10,3 +10,4 @@ class ToolCallRequest(BaseModel):
 class CallResponse(BaseModel):
     content: str = ""
     tool_calls: list[ToolCallRequest] = Field(default_factory=list)
+    stream_flag: bool = False

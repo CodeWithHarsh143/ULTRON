@@ -1,8 +1,10 @@
 import asyncio
+import aioconsole
 import json
-
+from Utilities.utilities import _friendly_upstream_error
+from core.exceptions import LLMAPIError
 from llm.client import LLMClient
-from schemas.client_schemas import CallResponse, ToolCallRequest
+from schemas.client_schemas import ToolCallRequest
 from schemas.tool_schemas import ToolResult
 from tools.get_current_time import getCurrentTime
 from tools.registry import ToolRegistry
@@ -44,62 +46,98 @@ async def loop():
     )
     while True:
         try:
-            prompt: str = input("✨Chat: ")
+            prompt = await aioconsole.ainput("✨Chat: ")
             if prompt.lower() in ["/exit", "/quit", "/bye"]:
                 break
-            messages.append({"role": "user", "content": prompt})
-            # chainned tool calling
-            final_answer: str = ""
-            for step in range(MAX_STEPS):
-                response: CallResponse = await llm.call(
-                    messages=messages, tools=registry.list_schemas()
-                )
+            if prompt.lower() == "/clear":
+                messages = []
 
-                if len(response.tool_calls) == 0:
-                    final_answer = response.content
-                    break
-                log(
-                    f"Step {step + 1}: model requested {len(response.tool_calls)} tool calls"
-                )
                 messages.append(
                     {
-                        "role": "assistant",
-                        "content": response.content,
-                        "tool_calls": assistant_formatted_tool_call(
-                            response.tool_calls
-                        ),
+                        "role": "system",
+                        "content": "Act like a very humble agent and response under 100 words",
                     }
                 )
-                for tool in response.tool_calls or []:
-                    log(f"🔧 {tool}")
-                    result: ToolResult = await registry.execute(
-                        tool_name=tool.name, arg=tool.arguments
+                continue
+            if prompt.lower() == "/help":
+                pass
+            if prompt.lower() == "":
+                continue
+            messages.append({"role": "user", "content": prompt})
+
+            print("🤖 Assistant: ", end="", flush=True)
+            # chainned tool calling
+            final_answer: str = ""
+            try:
+                for step in range(MAX_STEPS):
+                    tool_call_len: int = 0
+                    async for response in llm.stream_call(
+                        messages=messages, tools=registry.list_schemas()
+                    ):
+                        if response.stream_flag:
+                            print(response.content, end="", flush=True)
+                            continue
+                        final_answer = response.content
+                        tool_call_len = len(response.tool_calls)
+                        if tool_call_len == 0:
+                            break
+                        log(
+                            f"Step {step + 1}: model requested {len(response.tool_calls)} tool calls"
+                        )
+                        messages.append(
+                            {
+                                "role": "assistant",
+                                "content": response.content,
+                                "tool_calls": assistant_formatted_tool_call(
+                                    response.tool_calls
+                                ),
+                            }
+                        )
+                        for tool in response.tool_calls or []:
+                            log(f"🔧 {tool}")
+                            result: ToolResult = await registry.execute(
+                                tool_name=tool.name, arg=tool.arguments
+                            )
+
+                            if result.success:
+                                log(f"  ↪️ {result.data}")
+                            else:
+                                log(f"  ↪️ Error: {result.error}")
+
+                            messages.append(
+                                {
+                                    "role": "tool",
+                                    "tool_call_id": tool.id,
+                                    "name": tool.name,
+                                    "content": result.model_dump_json(),  # converting ToolResult pydentic schema to json schema
+                                }
+                            )
+
+                    if tool_call_len == 0:
+                        break
+                else:  # call if no break happen
+                    final_answer = (
+                        "Sorry, I could not finish this within the step limit"
                     )
-
-                    if result.success:
-                        log(f"  ↪️ {result.data}")
-                    else:
-                        log(f"  ↪️ Error: {result.error}")
-
-                    messages.append(
-                        {
-                            "role": "tool",
-                            "tool_call_id": tool.id,
-                            "name": tool.name,
-                            "content": result.model_dump_json(),  # converting ToolResult pydentic schema to json schema
-                        }
-                    )
-
-            else:  # call if no break happen
-                final_answer = "Sorry, I could not finish this within the step limit"
-
-            print("🤖 Assistant: ", final_answer)
+            except asyncio.CancelledError:
+                print("\n {Stopped by you}\n")
+                continue
             messages.append({"role": "assistant", "content": final_answer})
+            print("\n")  # for new line
 
-        except KeyboardInterrupt:
-            print("\nexit")
-            break
+        except LLMAPIError:
+            print("Sorry, the AI service is temporarily unavailable. Please try again.")
+            log("LLM API error")
+            return
+
+        except Exception as e:
+            print(_friendly_upstream_error(e))
+            log(str(e))
+            return
 
 
 if __name__ == "__main__":
-    asyncio.run(loop())
+    try:
+        asyncio.run(loop())
+    except KeyboardInterrupt:
+        print("\nexit")
