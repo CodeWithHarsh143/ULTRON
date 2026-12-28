@@ -4,7 +4,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 TOOL_NAME = "current_time"
-TOOL_DESCRIPTION = "fetches the current time and date for indian subregion"
+TOOL_DESCRIPTION = "Retrieves the current date and time based on the system's local timezone. Can return the current date only, current time only, or both date and time together. Use this tool whenever you need accurate real-time temporal information instead of relying on the model's internal knowledge. The response should include the timezone and UTC offset to avoid ambiguity."
 
 
 class getCurrentTime(BaseTool):
