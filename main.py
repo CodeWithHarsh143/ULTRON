@@ -1,15 +1,15 @@
 import asyncio
 import aioconsole
 import json
-from Utilities.utilities import _friendly_upstream_error
 from core.exceptions import LLMAPIError
+from core.prompts import SYSTEM_PROMPT
 from llm.client import LLMClient
-from schemas.client_schemas import ToolCallRequest
-from schemas.tool_schemas import ToolResult
+from schemas.client import ToolCallRequest
+from schemas.tool import ToolResult
 from tools.get_current_time import getCurrentTime
-from tools.registry import ToolRegistry
 from tools.get_current_weather import getCurrentWeather
-from Utilities.utilities import log
+from tools.registry import ToolRegistry
+from utils.console import _friendly_upstream_error, log
 
 
 MAX_STEPS = 10
@@ -41,7 +41,7 @@ async def loop():
     messages.append(
         {
             "role": "system",
-            "content": "Act like a very humble agent and response under 100 words",
+            "content": SYSTEM_PROMPT,
         }
     )
     while True:
@@ -55,7 +55,7 @@ async def loop():
                 messages.append(
                     {
                         "role": "system",
-                        "content": "Act like a very humble agent and response under 100 words",
+                        "content": SYSTEM_PROMPT,
                     }
                 )
                 continue

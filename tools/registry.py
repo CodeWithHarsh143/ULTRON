@@ -1,5 +1,5 @@
 from tools.base import BaseTool
-from schemas.tool_schemas import ToolResult
+from schemas.tool import ToolResult
 
 
 class ToolRegistry:

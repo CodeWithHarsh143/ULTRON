@@ -4,7 +4,7 @@ import asyncio
 from tools.base import BaseTool
 import httpx
 
-from schemas.tool_schemas import CurrentWeatherArgs, ToolResult
+from schemas.tool import CurrentWeatherArgs, ToolResult
 
 TOOL_NAME = "current_city_weather"
 TOOL_DESCRIPTION = "Get the current weather of the desired city"

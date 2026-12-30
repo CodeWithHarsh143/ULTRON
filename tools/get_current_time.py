@@ -1,5 +1,5 @@
 from tools.base import BaseTool
-from schemas.tool_schemas import CurrentTimeSchema, ToolResult
+from schemas.tool import CurrentTimeSchema, ToolResult
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
