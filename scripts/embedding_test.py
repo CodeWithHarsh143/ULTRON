@@ -1,21 +1,19 @@
-import sys
 from pathlib import Path
-
-from openai import OpenAI, embeddings
+import sys
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from config import settings
+from rag.loader import load_documents
+from rag.embedding import add_embedding
+from rag.retrieval import retrieve_documents
 
-client = OpenAI(api_key=settings.API_KEY, base_url=settings.BASEURL)
+documents: list[dict] = load_documents("knowledge_base")
 
+documents = add_embedding(documents)
 
-def get_embedding(text):
-    response = client.embeddings.create(model="nomic-embed-text", input=text)
-    return response.data[0].embedding
+result = retrieve_documents("polices of medical leave", documents)
 
-
-def cosine_similarity(a, b):
-    dot_prod_a = 2
+print(result)
