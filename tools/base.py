@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from schemas.tool_schemas import ToolResult
+from schemas.tool import ToolResult
 
 
 class BaseTool(ABC):

@@ -6,7 +6,7 @@ import asyncio
 import json
 from openai import APIError
 from config import settings
-from schemas.client_schemas import ToolCallRequest, CallResponse
+from schemas.client import ToolCallRequest, CallResponse
 from core.exceptions import LLMAPIError
 from collections.abc import AsyncIterator
 
