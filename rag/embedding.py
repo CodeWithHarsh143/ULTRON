@@ -14,14 +14,14 @@ def get_embedding(text):
         raise LLMAPIError(str(e))
 
 
-def add_embedding(documents: list[dict]) -> list[dict]:
+def add_embedding(chunks: list[dict]) -> list[dict]:
 
-    for doc in documents:
-        vector: list = get_embedding(doc["text"])
+    for chunk in chunks:
+        vector: list = get_embedding(chunk["text"])
 
-        doc["vector"] = vector
+        chunk["vector"] = vector
 
-    return documents
+    return chunks
 
 
 def cosine_similarity(A: list[float], B: list[float]) -> float:
