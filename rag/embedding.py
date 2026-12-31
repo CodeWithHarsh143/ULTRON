@@ -8,7 +8,7 @@ client = OpenAI(api_key=settings.API_KEY, base_url=settings.BASEURL)
 
 def get_embedding(text):
     try:
-        response = client.embeddings.create(model="nomic-embed-text", input=text)
+        response = client.embeddings.create(model=settings.EMBED_MODEL, input=text)
         return response.data[0].embedding
     except APIError as e:
         raise LLMAPIError(str(e))

@@ -6,6 +6,8 @@ class Settings(BaseSettings):
     BASEURL: str
     MODEL: str
     DEBUG: str
+    EMBED_MODEL: str
+    KB_FOLDER: str
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", extra="ignore"
     )
