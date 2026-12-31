@@ -225,7 +225,7 @@ __marimo__/
 *.txt 
 
 # Keep knowledge base documents tracked despite the broad *.txt rule above
-!knowledge_base/*.txt
+knowledge_base
 
 # Agent memory test artifacts
 agent_memory_*.json
