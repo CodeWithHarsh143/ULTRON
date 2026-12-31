@@ -10,8 +10,10 @@ def retrieve_chunks(query: str, chunks: list[dict], top_k: int = 5) -> list[dict
 
         result.append(
             {
+                "chunk_id": chunk["chunk_id"],
                 "source": chunk["source"],
                 "similarity_score": similarity_score,
+                "text": chunk["text"],
                 "size": len(chunk["text"]),
             }
         )

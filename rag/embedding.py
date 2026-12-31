@@ -14,12 +14,13 @@ def get_embedding(text):
         raise LLMAPIError(str(e))
 
 
-def add_embedding(chunks: list[dict]) -> list[dict]:
-
+def add_embedding(
+    chunks: list[dict], embed_model: str, group_embed: int = 20
+) -> list[dict]:
     for chunk in chunks:
         vector: list = get_embedding(chunk["text"])
-
         chunk["vector"] = vector
+        chunk["embed_model"] = embed_model
 
     return chunks
 
