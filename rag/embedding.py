@@ -6,10 +6,10 @@ import numpy
 client = OpenAI(api_key=settings.API_KEY, base_url=settings.BASEURL)
 
 
-def get_embedding(text):
+def get_embedding(text: list, model: str):
     try:
-        response = client.embeddings.create(model=settings.EMBED_MODEL, input=text)
-        return response.data[0].embedding
+        response = client.embeddings.create(model=model, input=text)
+        return [item.embedding for item in response.data]
     except APIError as e:
         raise LLMAPIError(str(e))
 
@@ -17,11 +17,16 @@ def get_embedding(text):
 def add_embedding(
     chunks: list[dict], embed_model: str, group_embed: int = 20
 ) -> list[dict]:
-    for chunk in chunks:
-        vector: list = get_embedding(chunk["text"])
-        chunk["vector"] = vector
-        chunk["embed_model"] = embed_model
-
+    chunk_size: int = len(chunks)
+    for i in range(0, chunk_size, group_embed):
+        group_chunk_size = min(chunk_size, i + group_embed)
+        group_chunk_text: list[str] = []
+        for j in range(i, group_chunk_size):
+            group_chunk_text.append(chunks[j]["text"])
+        group_chunk_embed = get_embedding(group_chunk_text, settings.EMBED_MODEL)
+        for k, j in enumerate(range(i, group_chunk_size)):
+            chunks[j]["vector"] = group_chunk_embed[k]
+            chunks[j]["embed_model"] = embed_model
     return chunks
 
 
