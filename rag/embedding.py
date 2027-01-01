@@ -1,37 +1,75 @@
+import numpy
 from openai import APIError, OpenAI
+
 from config import settings
 from core.exceptions import LLMAPIError
-import numpy
+from utils.console import error, info, success
+from schemas.rag import DocumentChunk
 
 client = OpenAI(api_key=settings.API_KEY, base_url=settings.BASEURL)
 
 
-def get_embedding(text: list, model: str):
-    try:
-        response = client.embeddings.create(model=model, input=text)
-        return [item.embedding for item in response.data]
-    except APIError as e:
-        raise LLMAPIError(str(e))
+class Embedding:
+    @staticmethod
+    def get_embedding(text: str, model: str) -> list[float]:
 
+        try:
+            response = client.embeddings.create(model=model, input=text)
+            return response.data[0].embedding
+        except APIError as e:
+            raise LLMAPIError(f"Embedding API failed: {e}") from e
 
-def add_embedding(
-    chunks: list[dict], embed_model: str, group_embed: int = 20
-) -> list[dict]:
-    chunk_size: int = len(chunks)
-    for i in range(0, chunk_size, group_embed):
-        group_chunk_size = min(chunk_size, i + group_embed)
-        group_chunk_text: list[str] = []
-        for j in range(i, group_chunk_size):
-            group_chunk_text.append(chunks[j]["text"])
-        group_chunk_embed = get_embedding(group_chunk_text, settings.EMBED_MODEL)
-        for k, j in enumerate(range(i, group_chunk_size)):
-            chunks[j]["vector"] = group_chunk_embed[k]
-            chunks[j]["embed_model"] = embed_model
-    return chunks
+    @staticmethod
+    def get_embeddings(texts: list[str], model: str) -> list[list[float]]:
+        try:
+            response = client.embeddings.create(model=model, input=texts)
+        except APIError as e:
+            raise LLMAPIError(f"Embedding API failed: {e}") from e
 
+        embeddings = [item.embedding for item in response.data]
+        if len(embeddings) != len(texts):
+            raise ValueError(f"Expected {len(texts)} embeddings, got {len(embeddings)}")
+        return embeddings
 
-def cosine_similarity(A: list[float], B: list[float]) -> float:
-    dot_prod = numpy.dot(A, B)
-    norm_a = numpy.linalg.norm(A)
-    norm_b = numpy.linalg.norm(B)
-    return dot_prod / (norm_a * norm_b)
+    @staticmethod
+    def add_embedding(
+        chunks: list[DocumentChunk], embed_model: str, group_embed: int = 20
+    ) -> list[DocumentChunk]:
+        if group_embed <= 0:
+            raise ValueError("group_embed must be greater than 0")
+
+        for start in range(0, len(chunks), group_embed):
+            batch = chunks[start : start + group_embed]
+            end = start + len(batch)
+            # Color: Blue
+            info(f"Embedding chunks {start + 1}-{end} of {len(chunks)}")
+
+            try:
+                vectors = Embedding.get_embeddings(
+                    [chunk.text for chunk in batch], embed_model
+                )
+            except (LLMAPIError, ValueError) as e:
+                # Color: Red
+                error(f"Embedding failed for chunks {start + 1}-{end}: {e}")
+                raise
+
+            for chunk, vector in zip(batch, vectors):
+                chunk.vector = vector
+                chunk.embed_model = embed_model
+
+        # Color: Green
+        success(f"Embedded {len(chunks)} chunks")
+        return chunks
+
+    @staticmethod
+    def cosine_similarity(a: list[float], b: list[float]) -> float:
+        if len(a) != len(b):
+            raise ValueError(f"Vector size mismatch: {len(a)} vs {len(b)}")
+
+        norm_product = numpy.linalg.norm(a) * numpy.linalg.norm(b)
+        if norm_product == 0:
+            raise ValueError(
+                "Cosine similarity is undefined for a zero or empty vector"
+            )
+
+        return float(numpy.dot(a, b) / norm_product)
