@@ -1,22 +1,19 @@
 import os
-from pypdf import PdfReader
 from docx import Document as DocxDocument
+from pypdf import PdfReader
+
+from utils.console import error, success, warning
+from schemas.rag import DocumentContent
 
 
 def extract_text_from_docx(file_path: str) -> str:
     doc = DocxDocument(file_path)
-    text_parts = []
-    for para in doc.paragraphs:
-        text_parts.append(para.text or "")
-    return "\n".join(text_parts)
+    return "\n".join(para.text or "" for para in doc.paragraphs)
 
 
 def extract_text_from_pdf(file_path: str) -> str:
     reader = PdfReader(file_path)
-    text_parts = []
-    for page in reader.pages:
-        text_parts.append(page.extract_text() or "")
-    return "\n".join(text_parts)
+    return "\n".join(page.extract_text() or "" for page in reader.pages)
 
 
 def extract_text_from_txt(file_path: str) -> str:
@@ -24,30 +21,49 @@ def extract_text_from_txt(file_path: str) -> str:
         return f.read()
 
 
+EXTRACTORS = {
+    ".pdf": extract_text_from_pdf,
+    ".docx": extract_text_from_docx,
+    ".txt": extract_text_from_txt,
+}
+
+
 def extract_text_from_document(file_path: str) -> str:
-    extension = os.path.splitext(file_path)[1].lower()  # extension type
-    if extension == ".pdf":
-        return extract_text_from_pdf(file_path)
-    elif extension == ".docx":
-        return extract_text_from_docx(file_path)
-    elif extension == ".txt":
-        return extract_text_from_txt(file_path)
-    else:
-        raise ValueError(f"unsupported file type : {extension}")
+    extension = os.path.splitext(file_path)[1].lower()
+    extractor = EXTRACTORS.get(extension)
+    if extractor is None:
+        raise ValueError(f"Unsupported file type: {extension}")
+    return extractor(file_path)
 
 
-def load_documents(folder: str) -> list[dict]:
-    documents: list[dict] = []
+def load_documents(folder: str) -> list[DocumentContent]:
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError as e:
+        # Color: Red
+        error(f"Cannot read folder {folder}: {e}")
+        raise
 
-    for name in sorted(os.listdir(folder)):
-        if (
-            not name.endswith(".txt")
-            and not name.endswith(".pdf")
-            and not name.endswith(".docx")
-        ):
+    documents: list[DocumentContent] = []
+
+    for name in names:
+        if os.path.splitext(name)[1].lower() not in EXTRACTORS:
             continue
-        text: str = extract_text_from_document(os.path.join(folder, name))
 
-        documents.append({"source": name, "text": text})
+        try:
+            text = extract_text_from_document(os.path.join(folder, name))
+        except Exception as e:  # pypdf/docx kai tarah ke errors dete hain
+            # Color: Red
+            error(f"Skipping {name}: {type(e).__name__}: {e}")
+            continue
 
+        if not text.strip():
+            # Color: Yellow
+            warning(f"Skipping {name}: no text found (scanned PDF?)")
+            continue
+
+        documents.append(DocumentContent(source=name, text=text, size=len(text)))
+
+    # Color: Green
+    success(f"Loaded {len(documents)} documents from {folder}")
     return documents

@@ -1,20 +1,25 @@
-from rag.embedding import cosine_similarity, get_embedding
+from rag.embedding import Embedding
+from config import settings
+from schemas.rag import DocumentChunk
 
 
-def retrieve_chunks(query: str, chunks: list[dict], top_k: int = 5) -> list[dict]:
-    user_embed: list[float] = get_embedding(query)
+def retrieve_chunks(
+    query: str, chunks: list[DocumentChunk], top_k: int = 5
+) -> list[dict]:
+    user_embed: list[float] = Embedding.get_embedding(query, settings.EMBED_MODEL)
     result: list[dict] = []
-
     for chunk in chunks:
-        similarity_score: float = cosine_similarity(user_embed, chunk["vector"])
+        similarity_score: float = 0
+        if chunk.vector:
+            similarity_score = Embedding.cosine_similarity(user_embed, chunk.vector)
 
         result.append(
             {
-                "chunk_id": chunk["chunk_id"],
-                "source": chunk["source"],
+                "chunk_id": chunk.chunk_id,
+                "source": chunk.source,
                 "similarity_score": similarity_score,
-                "text": chunk["text"],
-                "size": len(chunk["text"]),
+                "text": chunk.text,
+                "size": chunk.size,
             }
         )
 
