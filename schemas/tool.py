@@ -11,9 +11,13 @@ class ToolResult(BaseModel):
     meta_data: dict[str, Any] | None = None
 
 
-class CurrentTimeSchema(BaseModel):
+class CurrentTimeArgs(BaseModel):
     pass
 
 
 class CurrentWeatherArgs(BaseModel):
     city: str = Field(description="City to get the weather for.", default="")
+
+
+class SearchKnowledgeBaseArgs(BaseModel):
+    query: str = Field(description="user query related to the knowledge base")
