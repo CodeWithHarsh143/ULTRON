@@ -1,5 +1,5 @@
 from tools.base import BaseTool
-from schemas.tool import CurrentTimeSchema, ToolResult
+from schemas.tool import CurrentTimeArgs, ToolResult
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -12,7 +12,7 @@ class getCurrentTime(BaseTool):
         super().__init__(
             name=TOOL_NAME,
             description=TOOL_DESCRIPTION,
-            parameters_schema=CurrentTimeSchema.model_json_schema(),
+            parameters_schema=CurrentTimeArgs.model_json_schema(),
         )
 
     async def execute(self, arguments: dict | None = None) -> ToolResult:

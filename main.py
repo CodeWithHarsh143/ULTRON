@@ -2,21 +2,29 @@ import asyncio
 import aioconsole
 import json
 from core.exceptions import LLMAPIError
-from core.prompts import SYSTEM_PROMPT
+from core.prompts import SYSTEM_PROMPT, _friendly_upstream_error
 from llm.client import LLMClient
 from schemas.client import ToolCallRequest
 from schemas.tool import ToolResult
 from tools.get_current_time import getCurrentTime
 from tools.get_current_weather import getCurrentWeather
 from tools.registry import ToolRegistry
-from utils.console import _friendly_upstream_error, log
+from utils.console import *
+from config import settings
+from tools.search_knowledge_base import searchKnowledgeBase
 
 
-MAX_STEPS = 10
+MAX_STEPS = settings.MAX_STEPS
 
-registry = ToolRegistry()
-registry.register(getCurrentTime())
-registry.register(getCurrentWeather())
+try:
+    registry = ToolRegistry()
+    registry.register(getCurrentTime())
+    registry.register(getCurrentWeather())
+    registry.register(searchKnowledgeBase())
+except ValueError as e:
+    error(f"Registry error: {e}")
+    raise
+
 llm = LLMClient()
 
 
@@ -69,7 +77,7 @@ async def loop():
             # chainned tool calling
             final_answer: str = ""
             try:
-                for step in range(MAX_STEPS):
+                for loop_step in range(MAX_STEPS):
                     tool_call_len: int = 0
                     async for response in llm.stream_call(
                         messages=messages, tools=registry.list_schemas()
@@ -80,9 +88,10 @@ async def loop():
                         final_answer = response.content
                         tool_call_len = len(response.tool_calls)
                         if tool_call_len == 0:
+                            log(f"No tools calls in {loop_step + 1} step")
                             break
-                        log(
-                            f"Step {step + 1}: model requested {len(response.tool_calls)} tool calls"
+                        step(
+                            f"Step {loop_step + 1}: model requested {len(response.tool_calls)} tool calls"
                         )
                         messages.append(
                             {
@@ -94,15 +103,15 @@ async def loop():
                             }
                         )
                         for tool in response.tool_calls or []:
-                            log(f"🔧 {tool}")
+                            info(f"🔧 {tool}")
                             result: ToolResult = await registry.execute(
                                 tool_name=tool.name, arg=tool.arguments
                             )
 
                             if result.success:
-                                log(f"  ↪️ {result.data}")
+                                success(f"{result.data}")
                             else:
-                                log(f"  ↪️ Error: {result.error}")
+                                error(f"{result.error}")
 
                             messages.append(
                                 {
@@ -127,12 +136,12 @@ async def loop():
 
         except LLMAPIError:
             print("Sorry, the AI service is temporarily unavailable. Please try again.")
-            log("LLM API error")
+            error("LLM API error")
             return
 
         except Exception as e:
             print(_friendly_upstream_error(e))
-            log(str(e))
+            error(str(e))
             return
 
 

@@ -31,7 +31,7 @@ class ToolRegistry:
         if tool_name in self.tools:
             return self.tools[tool_name]
 
-    async def execute(self, tool_name, arg: dict | str) -> ToolResult:
+    async def execute(self, tool_name, arg: dict | None) -> ToolResult:
         if tool_name not in self.tools:
             return ToolResult(
                 success=False,

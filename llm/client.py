@@ -1,4 +1,3 @@
-from enum import Flag
 from types import SimpleNamespace
 
 from openai import AsyncOpenAI

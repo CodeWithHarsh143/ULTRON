@@ -3,7 +3,7 @@ import time
 import asyncio
 from tools.base import BaseTool
 import httpx
-
+from utils.console import api, error, log
 from schemas.tool import CurrentWeatherArgs, ToolResult
 
 TOOL_NAME = "current_city_weather"
@@ -34,8 +34,9 @@ class getCurrentWeather(BaseTool):
 
             async with httpx.AsyncClient(timeout=15.0) as client:
                 # Step 1: Get city coordinates
-                geo_url = "https://geocoding-api.open-meteo.com/v1/search"
 
+                geo_url = "https://geocoding-api.open-meteo.com/v1/search"
+                api(geo_url)
                 geo_response = await client.get(
                     geo_url, params={"name": city, "count": 1}
                 )
@@ -56,7 +57,7 @@ class getCurrentWeather(BaseTool):
 
                 # Step 2: Get current weather
                 weather_url = "https://api.open-meteo.com/v1/forecast"
-
+                api(weather_url)
                 weather_params = {
                     "latitude": latitude,
                     "longitude": longitude,
@@ -70,9 +71,11 @@ class getCurrentWeather(BaseTool):
                     response = await client.get(weather_url, params=weather_params)
 
                     if response.status_code not in RETRY_STATUS_CODES:
+                        error("weather api is not working")
                         break
 
                     if attempt == 2:
+                        log("all weather api retrys are done: None give correct result")
                         response.raise_for_status()
 
                     retry_after = response.headers.get(
