@@ -86,6 +86,8 @@ async def loop():
                             print(response.content, end="", flush=True)
                             continue
                         final_answer = response.content
+                        if final_answer == "":
+                            warning("llm final answer is empty")
                         tool_call_len = len(response.tool_calls)
                         if tool_call_len == 0:
                             log(f"No tools calls in {loop_step + 1} step")
