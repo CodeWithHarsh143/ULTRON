@@ -5,9 +5,10 @@ from schemas.tool import SearchKnowledgeBaseArgs, ToolResult
 from rag.retrieval import retrieve_chunks
 from rag.chunk import Chunks
 from schemas.rag import RagResults, DocumentChunk
+from utils.console import log, info, step
 
 TOOL_NAME = "search_knowledge_base"
-TOOL_DESCRIPTION = "gives the top chunks of related data to the user query from the knowledge base files\n it suppored files likes pdfs,docx,txt"
+TOOL_DESCRIPTION = "Searches the Zorvex Technologies company knowledge base: leave, medical, HR, hiring, tech, incident reports and travel expense policies. Use it for any question about company policies or documents. Returns the most relevant passages with their source."
 
 
 class searchKnowledgeBase(BaseTool):
@@ -30,7 +31,18 @@ class searchKnowledgeBase(BaseTool):
             query = args.query
             chunks: list[DocumentChunk] = Chunks.load_chunks()
             result: list[RagResults] = retrieve_chunks(query=query, chunks=chunks)
-            return ToolResult(success=True, data=result, duration_ms=duration())
+            log(f"knowledge base searching: {query}")
+            blocks = []
+            log("formatting the top chunks text")
+            for res in result:
+                info(f"{res.similarity_score:.2f}-{res.source} #{res.chunk_id}")
+                header: str = f"[{res.source} [#{res.chunk_id}]]"
+                block: str = f"{header}\n{res.text}"
+                blocks.append(block)
+            top_context_text: str = "\n\n".join(blocks)
+            return ToolResult(
+                success=True, data=top_context_text, duration_ms=duration()
+            )
         except ValidationError as e:
             return ToolResult(
                 success=False,

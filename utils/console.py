@@ -6,7 +6,8 @@ RESET = "\033[0m"
 
 
 def _print(text: str, color: str, file=None):
-    print(f"  {color}{text}{RESET}", file=file)
+    if settings.DEBUG == True:
+        print(f"  {color}{text}{RESET}", file=file)
 
 
 # Color: Gray (debug / normal logs)
