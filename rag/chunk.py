@@ -16,9 +16,10 @@ class Chunks:
             document.text.split("\n\n")
         ):  # split by paragraph
             part = part.strip()
+            id: str = f"{document.id}_{chunk_id}"
             chunks.append(
                 DocumentChunk(
-                    source=document.source, chunk_id=chunk_id, text=part, size=len(part)
+                    source=document.source, chunk_id=id, text=part, size=len(part)
                 )
             )
 

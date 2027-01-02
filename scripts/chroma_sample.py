@@ -1,4 +1,5 @@
 import chromadb
+import numpy as np
 import sys
 from pathlib import Path
 
@@ -19,15 +20,16 @@ chunks = {
     "c2": "Travel Expense - Reimbursement\nSubmit expense claims within 30 days of the trip. Approved claims are reimbursed within 7 working days.",
     "c3": "Tech Docs - Deployment Windows\nProduction deployments are allowed on Tuesdays and Thursdays between 11 AM and 4 PM.",
 }
-
 ids: list[str] = list(chunks.keys())
 documents = list(chunks.values())
 own_embeddings = Embedding.get_embeddings(documents, settings.EMBED_MODEL)
+own_embeddings = np.asarray(own_embeddings, dtype=np.float32)
 zorvex_collection.add(ids=ids, documents=documents, embeddings=own_embeddings)
 query_texts = "when is the production deployement allowed"
 result = zorvex_collection.query(
-    query_texts=list(query_texts),
+    query_texts=[query_texts],
     n_results=1,
     query_embeddings=Embedding.get_embedding(query_texts, settings.EMBED_MODEL),
 )
 print(result["documents"])
+ 
