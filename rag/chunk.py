@@ -1,87 +1,95 @@
 from rag.loader import load_documents
 from config import settings
-import json
-import os
-from rag.embedding import Embedding
-from schemas.rag import DocumentChunk, DocumentContent
-from utils.console import error, warning, info, success
-from pydantic import ValidationError
+from schemas.rag import DocumentContent
+from utils.console import warning, info, success
+from rag.vector_db import collection
+from chromadb.api.models.Collection import Collection
 
 
 class Chunks:
     @staticmethod
-    def chunk_document(document: DocumentContent) -> list[DocumentChunk]:
-        chunks: list[DocumentChunk] = []
-        for chunk_id, part in enumerate(
-            document.text.split("\n\n")
-        ):  # split by paragraph
+    def delete_old_chunks_version(
+        collecion: Collection, document: DocumentContent, old_hash: str
+    ):
+        collection.delete(
+            where={
+                "$and": [
+                    {"document_id": document.document_id},
+                    {"document_hash": old_hash},
+                ]
+            }
+        )
+
+        success("Old document version deleted.")
+
+    @staticmethod
+    def chunk_document(document: DocumentContent, collection: Collection):
+        # 1. Get existing chunks
+        existing = collection.get(
+            where={"document_id": document.document_id}, include=["metadatas"]
+        )
+
+        old_hash: str = ""
+
+        if existing["ids"]:
+            old_hash = existing["metadatas"][0]["document_hash"]
+
+            if old_hash == document.document_hash:
+                info("Document unchanged. Skip ingestion.")
+                return
+
+            info("Document changed. Creating new version...")
+
+        # 2. Generate new chunks
+        ids: list[str] = []
+        chunks: list[str] = []
+        metadatas: list[dict] = []
+
+        for chunk_idx, part in enumerate(document.text.split("\n\n")):
             part = part.strip()
-            id: str = f"{document.id}_{chunk_id}"
-            chunks.append(
-                DocumentChunk(
-                    source=document.source, chunk_id=id, text=part, size=len(part)
-                )
+
+            if not part:
+                continue
+
+            # Include hash in chunk ID (for uniqueness from old chunks)
+            chunk_id = f"{document.document_id}_{document.document_hash}_{chunk_idx}"
+
+            ids.append(chunk_id)
+            chunks.append(part)
+
+            metadatas.append(
+                {
+                    "source": document.source,
+                    "document_id": document.document_id,
+                    "document_hash": document.document_hash,
+                    "chunk_index": chunk_idx,
+                }
             )
 
-        return chunks
+        if not chunks:
+            warning("Document does not contain any valid chunks.")
+            raise ValueError("Document contains no valid chunks.")
+
+        # 3. Insert new version WITHOUT deleting old version
+        collection.upsert(ids=ids, documents=chunks, metadatas=metadatas)
+
+        # 4. Verify new chunks were inserted
+        inserted = collection.get(ids=ids, include=[])
+
+        if len(inserted["ids"]) != len(ids):
+            warning("New chunk insertion verification failed.")
+            raise RuntimeError("New chunk insertion verification failed.")
+
+        success("New document version inserted successfully.")
+
+        # 5. Delete old version only after verification
+        if old_hash:
+            Chunks.delete_old_chunks_version(
+                collecion=collection, document=document, old_hash=old_hash
+            )
 
     @staticmethod
-    def create_chunks() -> list[DocumentChunk]:
+    def load_chunks():
         documents: list[DocumentContent] = load_documents(settings.KB_FOLDER)
-        chunks: list[DocumentChunk] = []
-
         for document in documents:
-            chunks.extend(Chunks.chunk_document(document))
-
-        return chunks
-
-    @staticmethod
-    def save_vector_store(chunks: list[DocumentChunk]) -> None:
-        try:
-            with open(settings.VECTOR_STORE_FILE, "w", encoding="utf-8") as file:
-                json.dump([chunk.model_dump() for chunk in chunks], file, indent=4)
-
-        except (OSError, TypeError, ValueError) as e:
-            error(f"Failed to save vector store: {e}")
-            raise
-
-    @staticmethod
-    def load_vector_store() -> list[DocumentChunk]:
-        try:
-            with open(settings.VECTOR_STORE_FILE, "r") as file:
-                data = json.load(file)
-            return [DocumentChunk.model_validate(chunk) for chunk in data]
-        except FileNotFoundError:
-            warning("Vector store file does not exist.")
-            return []
-
-        except json.JSONDecodeError as e:
-            error(f"Invalid JSON in vector store: {e}")
-            raise
-
-        except ValidationError as e:
-            error(f"Vector store validation failed: {e}")
-            raise
-
-        except OSError as e:
-            error(f"Failed to read vector store: {e}")
-            raise
-
-        except TypeError as e:
-            error(f"Invalid vector store data: {e}")
-            raise
-
-    @staticmethod
-    def load_chunks() -> list[DocumentChunk]:
-        if os.path.exists(settings.VECTOR_STORE_FILE):
-            chunks: list[DocumentChunk] = Chunks.load_vector_store()  # load from store
-            info(f"Loaded {len(chunks)} chunks from {settings.VECTOR_STORE_FILE}")
-        else:
-            chunks: list[DocumentChunk] = Chunks.create_chunks()
-            chunks = Embedding.add_embedding(chunks, settings.EMBED_MODEL)
-            Chunks.save_vector_store(chunks)  # save to store
-            success(
-                f"Created and embedded {len(chunks)} chunks and saved to {settings.VECTOR_STORE_FILE}"
-            )
-
-        return chunks
+            Chunks.chunk_document(document=document, collection=collection)

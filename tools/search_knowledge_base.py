@@ -3,9 +3,9 @@ import time
 from tools.base import BaseTool
 from schemas.tool import SearchKnowledgeBaseArgs, ToolResult
 from rag.retrieval import retrieve_chunks
-from rag.chunk import Chunks
-from schemas.rag import RagResults, DocumentChunk
-from utils.console import log, info, step
+from schemas.rag import RagResults
+from utils.console import log, info
+from rag.vector_db import collection
 
 TOOL_NAME = "search_knowledge_base"
 TOOL_DESCRIPTION = "Searches the Zorvex Technologies company knowledge base: leave, medical, HR, hiring, tech, incident reports and travel expense policies. Use it for any question about company policies or documents. Returns the most relevant passages with their source."
@@ -29,8 +29,9 @@ class searchKnowledgeBase(BaseTool):
         try:
             args = SearchKnowledgeBaseArgs.model_validate(arguments or {})
             query = args.query
-            chunks: list[DocumentChunk] = Chunks.load_chunks()
-            result: list[RagResults] = retrieve_chunks(query=query, chunks=chunks)
+            result: list[RagResults] = retrieve_chunks(
+                query=query, collection=collection
+            )
             log(f"knowledge base searching: {query}")
             blocks = []
             log("formatting the top chunks text")

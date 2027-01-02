@@ -4,6 +4,7 @@ from pypdf import PdfReader
 import hashlib
 from utils.console import error, success, warning
 from schemas.rag import DocumentContent
+import uuid
 
 
 def extract_text_from_docx(file_path: str) -> str:
@@ -36,7 +37,11 @@ def extract_text_from_document(file_path: str) -> str:
     return extractor(file_path)
 
 
-def generate_document_id(content: str) -> str:
+def create_document_id(file_path):
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, file_path))
+
+
+def generate_document_hash(content: str) -> str:
     # generating content text to binary using utf-8 library
     # if content of file is same then ID is also same else it will be different [Useful for rag applications]
     return hashlib.sha256(content.encode("utf-8")).hexdigest()
@@ -67,9 +72,16 @@ def load_documents(folder: str) -> list[DocumentContent]:
             # Color: Yellow
             warning(f"Skipping {name}: no text found (scanned PDF?)")
             continue
-        document_id = generate_document_id(text)
+        document_id: str = create_document_id(os.path.join(folder, name))
+        document_hash: str = generate_document_hash(text)
         documents.append(
-            DocumentContent(id=document_id, source=name, text=text, size=len(text))
+            DocumentContent(
+                document_id=document_id,
+                document_hash=document_hash,
+                source=name,
+                text=text,
+                size=len(text),
+            )
         )
 
     # Color: Green

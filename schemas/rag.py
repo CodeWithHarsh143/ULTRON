@@ -11,7 +11,8 @@ class DocumentChunk(BaseModel):
 
 
 class DocumentContent(BaseModel):
-    id: str
+    document_id: str
+    document_hash: str
     source: str
     text: str
     size: int
