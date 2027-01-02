@@ -3,7 +3,7 @@ from pydantic import BaseModel
 
 class DocumentChunk(BaseModel):
     source: str
-    chunk_id: int
+    chunk_id: str
     text: str
     size: int
     vector: list[float] | None = None
@@ -11,6 +11,7 @@ class DocumentChunk(BaseModel):
 
 
 class DocumentContent(BaseModel):
+    id: str
     source: str
     text: str
     size: int
@@ -18,7 +19,7 @@ class DocumentContent(BaseModel):
 
 class RagResults(BaseModel):
     source: str
-    chunk_id: int
+    chunk_id: str
     text: str
     size: int
     similarity_score: float

@@ -1,7 +1,7 @@
 import os
 from docx import Document as DocxDocument
 from pypdf import PdfReader
-
+import hashlib
 from utils.console import error, success, warning
 from schemas.rag import DocumentContent
 
@@ -36,6 +36,12 @@ def extract_text_from_document(file_path: str) -> str:
     return extractor(file_path)
 
 
+def generate_document_id(content: str) -> str:
+    # generating content text to binary using utf-8 library
+    # if content of file is same then ID is also same else it will be different [Useful for rag applications]
+    return hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
 def load_documents(folder: str) -> list[DocumentContent]:
     try:
         names = sorted(os.listdir(folder))
@@ -61,8 +67,10 @@ def load_documents(folder: str) -> list[DocumentContent]:
             # Color: Yellow
             warning(f"Skipping {name}: no text found (scanned PDF?)")
             continue
-
-        documents.append(DocumentContent(source=name, text=text, size=len(text)))
+        document_id = generate_document_id(text)
+        documents.append(
+            DocumentContent(id=document_id, source=name, text=text, size=len(text))
+        )
 
     # Color: Green
     success(f"Loaded {len(documents)} documents from {folder}")
